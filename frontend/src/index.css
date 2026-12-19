@@ -1,0 +1,334 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================================
+   MediStock — Liquid Glass Design System (Floating Bento · Emerald & Aqua)
+   ============================================================================ */
+
+:root,
+[data-mode='light'] {
+  --bg-base: #eff7f5;
+  --bg-gradient: radial-gradient(circle at 8% 12%, #c9f7e3 0%, #f4fbf9 46%, #c8f5f0 100%);
+  --orb-1: rgba(16, 185, 129, 0.38);
+  --orb-2: rgba(20, 184, 166, 0.34);
+  --orb-3: rgba(52, 211, 153, 0.26);
+
+  --text-primary: #0a1f1b;
+  --text-secondary: #3b5752;
+  --text-muted: #5d7873;
+
+  --accent: #059669;
+  --accent-secondary: #0d9488;
+  --accent-soft: rgba(5, 150, 105, 0.12);
+  --accent-fg: #ffffff;
+  --pill-active: #064e3b;
+  --pill-active-fg: #ffffff;
+
+  /* True Liquid Glass surfaces */
+  --glass-fill: linear-gradient(145deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.38) 100%);
+  --glass-fill-strong: linear-gradient(145deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.58) 100%);
+  --glass-border: rgba(255, 255, 255, 0.78);
+  --glass-outer-ring: rgba(6, 78, 59, 0.09);
+  --glass-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.96),
+    inset 0 -1px 1px rgba(255, 255, 255, 0.32),
+    inset 1px 0 0 rgba(255, 255, 255, 0.62),
+    0 14px 36px -14px rgba(6, 78, 59, 0.18),
+    0 2px 8px -2px rgba(6, 78, 59, 0.07);
+  --glass-shadow-hover:
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 1),
+    inset 0 -1px 1.5px rgba(16, 185, 129, 0.12),
+    0 20px 44px -16px rgba(6, 78, 59, 0.24),
+    0 4px 12px -2px rgba(13, 148, 136, 0.12);
+  --sheen-color: rgba(255, 255, 255, 0.55);
+
+  --input-bg: rgba(255, 255, 255, 0.62);
+  --input-border: rgba(6, 78, 59, 0.14);
+  --row-hover: rgba(16, 185, 129, 0.07);
+  --divider: rgba(6, 78, 59, 0.09);
+
+  /* Semantic Status */
+  --safe: #047857;
+  --safe-soft: rgba(16, 185, 129, 0.14);
+  --warning: #b45309;
+  --warning-soft: rgba(245, 158, 11, 0.16);
+  --danger: #be123c;
+  --danger-soft: rgba(244, 63, 94, 0.14);
+}
+
+[data-mode='dark'] {
+  --bg-base: #06100e;
+  --bg-gradient: radial-gradient(circle at 8% 12%, #0c352c 0%, #071210 48%, #092629 100%);
+  --orb-1: rgba(52, 211, 153, 0.26);
+  --orb-2: rgba(45, 212, 191, 0.22);
+  --orb-3: rgba(16, 185, 129, 0.18);
+
+  --text-primary: #eefaf6;
+  --text-secondary: #b9d7cf;
+  --text-muted: #7da399;
+
+  --accent: #34d399;
+  --accent-secondary: #2dd4bf;
+  --accent-soft: rgba(52, 211, 153, 0.16);
+  --accent-fg: #042119;
+  --pill-active: #34d399;
+  --pill-active-fg: #042119;
+
+  /* True Liquid Glass dark optics */
+  --glass-fill: linear-gradient(145deg, rgba(255, 255, 255, 0.12) 0%, rgba(255, 255, 255, 0.035) 100%);
+  --glass-fill-strong: linear-gradient(145deg, rgba(20, 42, 37, 0.84) 0%, rgba(10, 24, 21, 0.72) 100%);
+  --glass-border: rgba(255, 255, 255, 0.18);
+  --glass-outer-ring: rgba(52, 211, 153, 0.10);
+  --glass-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0.5px rgba(45, 212, 191, 0.10),
+    inset 1px 0 0 rgba(255, 255, 255, 0.12),
+    0 16px 40px -16px rgba(0, 0, 0, 0.65),
+    0 2px 8px rgba(0, 0, 0, 0.35);
+  --glass-shadow-hover:
+    inset 0 1.25px 1px rgba(255, 255, 255, 0.38),
+    inset 0 -1px 1px rgba(52, 211, 153, 0.18),
+    0 22px 48px -16px rgba(0, 0, 0, 0.76),
+    0 0 24px -10px rgba(52, 211, 153, 0.28);
+  --sheen-color: rgba(167, 243, 208, 0.14);
+
+  --input-bg: rgba(255, 255, 255, 0.06);
+  --input-border: rgba(255, 255, 255, 0.15);
+  --row-hover: rgba(52, 211, 153, 0.08);
+  --divider: rgba(255, 255, 255, 0.09);
+
+  /* Semantic Status */
+  --safe: #6ee7b7;
+  --safe-soft: rgba(16, 185, 129, 0.18);
+  --warning: #fcd34d;
+  --warning-soft: rgba(245, 158, 11, 0.18);
+  --danger: #fda4af;
+  --danger-soft: rgba(244, 63, 94, 0.18);
+}
+
+html,
+body {
+  min-height: 100%;
+  background: var(--bg-base);
+  color: var(--text-primary);
+  font-family: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Ambient refractive backdrop */
+.liquid-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: var(--bg-gradient);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.liquid-orb {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(88px);
+  will-change: transform;
+}
+
+.liquid-orb-1 {
+  width: 44vw;
+  height: 44vw;
+  min-width: 320px;
+  min-height: 320px;
+  top: -12%;
+  left: -8%;
+  background: var(--orb-1);
+  animation: orbDriftA 18s ease-in-out infinite alternate;
+}
+
+.liquid-orb-2 {
+  width: 40vw;
+  height: 40vw;
+  min-width: 300px;
+  min-height: 300px;
+  bottom: -14%;
+  right: -6%;
+  background: var(--orb-2);
+  animation: orbDriftB 22s ease-in-out infinite alternate;
+}
+
+.liquid-orb-3 {
+  width: 30vw;
+  height: 30vw;
+  min-width: 240px;
+  min-height: 240px;
+  top: 38%;
+  left: 42%;
+  background: var(--orb-3);
+  animation: orbDriftC 26s ease-in-out infinite alternate;
+}
+
+@keyframes orbDriftA {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(8%, 10%) scale(1.12); }
+}
+@keyframes orbDriftB {
+  0% { transform: translate(0, 0) scale(1.06); }
+  100% { transform: translate(-10%, -8%) scale(0.95); }
+}
+@keyframes orbDriftC {
+  0% { transform: translate(-6%, 4%) scale(0.94); }
+  100% { transform: translate(8%, -10%) scale(1.1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liquid-orb { animation: none; }
+}
+
+/* Dedicated floating top navigation bar with stronger liquid-glass refraction */
+.liquid-topbar {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.44) 100%);
+  backdrop-filter: blur(32px) saturate(220%) brightness(1.05);
+  -webkit-backdrop-filter: blur(32px) saturate(220%) brightness(1.05);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  outline: 1px solid rgba(6, 78, 59, 0.11);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -1px 1px rgba(16, 185, 129, 0.14),
+    inset 1px 0 0 rgba(255, 255, 255, 0.7),
+    0 14px 36px -12px rgba(6, 78, 59, 0.22),
+    0 2px 8px -2px rgba(6, 78, 59, 0.08);
+}
+
+[data-mode='dark'] .liquid-topbar {
+  background: linear-gradient(145deg, rgba(16, 38, 33, 0.74) 0%, rgba(9, 22, 19, 0.56) 100%);
+  backdrop-filter: blur(32px) saturate(220%) brightness(1.06);
+  -webkit-backdrop-filter: blur(32px) saturate(220%) brightness(1.06);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  outline: 1px solid rgba(52, 211, 153, 0.14);
+  box-shadow:
+    inset 0 1.5px 0.75px rgba(255, 255, 255, 0.34),
+    inset 0 -1px 1px rgba(45, 212, 191, 0.18),
+    inset 1px 0 0 rgba(255, 255, 255, 0.14),
+    0 16px 40px -14px rgba(0, 0, 0, 0.72),
+    0 0 24px -12px rgba(52, 211, 153, 0.26);
+}
+
+/* Primary Liquid Glass card surface */
+.liquid-glass {
+  position: relative;
+  background: var(--glass-fill);
+  backdrop-filter: blur(28px) saturate(195%) brightness(1.03);
+  -webkit-backdrop-filter: blur(28px) saturate(195%) brightness(1.03);
+  border: 1px solid var(--glass-border);
+  outline: 1px solid var(--glass-outer-ring);
+  box-shadow: var(--glass-shadow);
+  transition: box-shadow 220ms ease, transform 220ms ease, border-color 220ms ease;
+}
+
+.liquid-glass-interactive:hover {
+  box-shadow: var(--glass-shadow-hover);
+  transform: translateY(-1.5px);
+}
+
+.liquid-glass-strong {
+  background: var(--glass-fill-strong);
+  backdrop-filter: blur(36px) saturate(210%);
+  -webkit-backdrop-filter: blur(36px) saturate(210%);
+  border: 1px solid var(--glass-border);
+  outline: 1px solid var(--glass-outer-ring);
+  box-shadow: var(--glass-shadow);
+}
+
+/* Pointer-tracking refractive sheen overlay */
+.liquid-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.liquid-sheen::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  opacity: 0;
+  background: radial-gradient(
+    360px circle at var(--mx, 50%) var(--my, 0%),
+    var(--sheen-color),
+    transparent 62%
+  );
+  transition: opacity 280ms ease;
+}
+
+.liquid-sheen:hover::before {
+  opacity: 1;
+}
+
+/* Luminous Emerald → Aqua liquid button */
+.liquid-btn-primary {
+  background: linear-gradient(135deg, var(--accent) 0%, var(--accent-secondary) 100%);
+  color: var(--accent-fg);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.45),
+    0 10px 24px -10px rgba(5, 150, 105, 0.55);
+  transition: transform 160ms ease, filter 160ms ease, box-shadow 160ms ease;
+}
+
+.liquid-btn-primary:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1.5px 1.5px rgba(255, 255, 255, 0.55),
+    0 14px 28px -10px rgba(5, 150, 105, 0.65);
+}
+
+.liquid-btn-primary:active:not(:disabled) {
+  transform: translateY(0px) scale(0.985);
+}
+
+.liquid-input {
+  background: var(--input-bg);
+  border: 1px solid var(--input-border);
+  color: var(--text-primary);
+  backdrop-filter: blur(12px);
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.liquid-input::placeholder {
+  color: var(--text-muted);
+}
+
+.liquid-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Custom sleek scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(16, 185, 129, 0.28);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(16, 185, 129, 0.48);
+}
+
+@media print {
+  .no-print,
+  .liquid-canvas {
+    display: none !important;
+  }
+  .liquid-glass {
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    border: 1px solid #d1d5db !important;
+  }
+}
