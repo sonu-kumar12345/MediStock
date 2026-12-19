@@ -73,8 +73,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Floating Top Pill Navigation Bar */}
-      <header className="sticky top-0 z-30 px-3 sm:px-4 pt-3 pb-2 no-print">
-        <div className="max-w-[1400px] mx-auto px-3 sm:px-4 py-2 rounded-full liquid-topbar flex items-center justify-between gap-2 sm:gap-3">
+      <header className="sticky top-0 z-30 w-full px-3 sm:px-6 lg:px-8 pt-3 pb-2 no-print">
+        <div className="w-full px-3 sm:px-5 py-2 rounded-full liquid-topbar flex items-center justify-between gap-2 sm:gap-3">
           <Link to="/" className="shrink-0">
             <BrandLogo />
           </Link>
@@ -232,7 +232,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Mobile navigation sheet */}
         {mobileMenuOpen && (
-          <div className="lg:hidden mt-2 max-w-[1400px] mx-auto rounded-3xl liquid-glass-strong p-3 grid grid-cols-2 gap-1.5">
+          <div className="lg:hidden mt-2 w-full rounded-3xl liquid-glass-strong p-3 grid grid-cols-2 gap-1.5">
             {NAV_ITEMS.map((item) => {
               const active =
                 item.to === '/'
@@ -270,8 +270,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </header>
 
-      {/* Main Content */}
-      <main className="max-w-[1400px] mx-auto px-4 pt-3 pb-12">
+      {/* Main Content — Fluid Fullscreen */}
+      <main className="w-full px-3 sm:px-6 lg:px-8 pt-3 pb-12">
         <motion.div
           key={location.pathname}
           initial={{ opacity: 0, y: 10 }}

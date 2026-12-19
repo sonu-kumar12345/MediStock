@@ -58,7 +58,7 @@ export function AuthPage({ initialMode = 'login' }: { initialMode?: Mode }) {
         <ModeToggle compact />
       </div>
 
-      <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-[1.08fr_0.92fr] gap-5 items-stretch">
+      <div className="w-full max-w-[1440px] grid grid-cols-1 lg:grid-cols-[1.12fr_0.88fr] gap-6 items-stretch">
         {/* Left showcase glass panel (desktop) */}
         <LiquidCard strong className="hidden lg:flex flex-col justify-between p-9">
           <Link to="/landing" className="w-fit"><BrandLogo /></Link>
