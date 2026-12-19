@@ -20,27 +20,14 @@ const PREVIEW_KEY = 'medistock_preview_user';
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
+  const [sessionUserId, setSessionUserId] = useState<string | null>(null);
   const [accessToken, setAccessToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [isPreviewMode, setIsPreviewMode] = useState(false);
 
-  const loadSupabaseProfile = async (userId: string, email: string, fallbackName?: string) => {
-    if (!supabase) return null;
-    const { data } = await supabase
-      .from('profiles')
-      .select('id,full_name,email,role,avatar_url,color_mode,last_login_at')
-      .eq('id', userId)
-      .maybeSingle();
-
-    if (data) return data as UserProfile;
-    return {
-      id: userId,
-      email,
-      full_name: fallbackName || email.split('@')[0],
-      role: 'staff' as const,
-    };
-  };
-
+  // Step 1: Track Supabase auth session synchronously inside onAuthStateChange.
+  // IMPORTANT: Never await supabase.from(...) inside onAuthStateChange — doing so deadlocks
+  // Supabase JS v2's exclusive navigator.locks auth lock!
   useEffect(() => {
     let active = true;
 
@@ -58,42 +45,88 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (!active) return;
-      const session = data.session;
-      if (session?.user) {
-        setAccessToken(session.access_token);
-        const profile = await loadSupabaseProfile(
-          session.user.id,
-          session.user.email || '',
-          session.user.user_metadata?.full_name
-        );
-        if (active) setUser(profile);
-      }
-      if (active) setLoading(false);
-    });
-
-    const { data: sub } = supabase.auth.onAuthStateChange(async (_event, session) => {
+    const applySessionUser = (session: { access_token: string; user: { id: string; email?: string; user_metadata?: Record<string, unknown> } } | null) => {
       if (!active) return;
       if (session?.user) {
+        const email = session.user.email || '';
+        const metaName = typeof session.user.user_metadata?.full_name === 'string'
+          ? session.user.user_metadata.full_name
+          : email.split('@')[0];
         setAccessToken(session.access_token);
-        const profile = await loadSupabaseProfile(
-          session.user.id,
-          session.user.email || '',
-          session.user.user_metadata?.full_name
+        setSessionUserId(session.user.id);
+        setUser((prev) =>
+          prev && prev.id === session.user.id
+            ? prev
+            : {
+                id: session.user.id,
+                email,
+                full_name: metaName,
+                role: 'staff',
+              }
         );
-        if (active) setUser(profile);
       } else {
         setAccessToken(null);
+        setSessionUserId(null);
         setUser(null);
       }
+    };
+
+    // Safety fallback so loading screen can never hang indefinitely
+    const safetyTimer = window.setTimeout(() => {
+      if (active) setLoading(false);
+    }, 4000);
+
+    supabase.auth
+      .getSession()
+      .then(({ data }) => {
+        applySessionUser(data.session);
+      })
+      .catch(() => {
+        // Ignore transient session read error and allow user to sign in cleanly
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      // Strictly synchronous — no Supabase REST calls inside this callback!
+      applySessionUser(session);
+      if (active) setLoading(false);
     });
 
     return () => {
       active = false;
+      window.clearTimeout(safetyTimer);
       sub.subscription.unsubscribe();
     };
   }, []);
+
+  // Step 2: Load authoritative profile (role, full_name, avatar_url) outside the auth lock.
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase || !sessionUserId) return;
+    let active = true;
+
+    const timer = window.setTimeout(async () => {
+      try {
+        const { data } = await supabase!
+          .from('profiles')
+          .select('id,full_name,email,role,avatar_url,color_mode,last_login_at')
+          .eq('id', sessionUserId)
+          .maybeSingle();
+
+        if (active && data) {
+          setUser(data as UserProfile);
+        }
+      } catch {
+        // Keep base session user if profile fetch fails transiently
+      }
+    }, 0);
+
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+    };
+  }, [sessionUserId]);
 
   const signInWithEmail = async (email: string, password: string) => {
     if (!supabase) throw new Error('Supabase is not configured yet. Use Preview Mode below to explore the UI.');
@@ -149,6 +182,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     if (supabase) await supabase.auth.signOut();
     setUser(null);
+    setSessionUserId(null);
     setAccessToken(null);
   };
 
