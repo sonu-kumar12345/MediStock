@@ -2,9 +2,11 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Edit2, Eye, Plus, Search, Trash2 } from 'lucide-react';
+import { useConfirm } from '../components/ConfirmDialog';
 import { LiquidCard } from '../components/LiquidCard';
 import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
+import { useToast } from '../components/Toast';
 import { useAuth } from '../contexts/AuthContext';
 import { createApi } from '../lib/api';
 import type { Medicine } from '../types';
@@ -15,6 +17,8 @@ export function MedicinesPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, accessToken, isPreviewMode } = useAuth();
   const qc = useQueryClient();
+  const confirm = useConfirm();
+  const toastNotify = useToast();
   const api = createApi(accessToken, isPreviewMode, user?.full_name);
 
   const [search, setSearch] = useState(searchParams.get('search') || '');
@@ -61,7 +65,9 @@ export function MedicinesPage() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['medicines'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
+      toastNotify('Medicine removed from catalog.', 'warning');
     },
+    onError: (err) => toastNotify(err instanceof Error ? err.message : 'Delete failed.', 'danger'),
   });
 
   return (
@@ -203,8 +209,16 @@ export function MedicinesPage() {
                       {user?.role === 'admin' && (
                         <button
                           type="button"
-                          onClick={() => {
-                            if (confirm(`Delete ${m.generic_name} and its batches?`)) delMut.mutate(m.id);
+                          onClick={async () => {
+                            const ok = await confirm({
+                              title: `Delete ${m.generic_name}?`,
+                              description: 'This permanently deletes the medicine record and all associated batches from MediStock.',
+                              detail: `${m.brand_name} · ${m.batch_count} batch(es)`,
+                              confirmLabel: 'Delete medicine',
+                              cancelLabel: 'Cancel',
+                              tone: 'danger',
+                            });
+                            if (ok) delMut.mutate(m.id);
                           }}
                           className="p-1.5 rounded-xl hover:bg-[var(--danger-soft)]"
                           style={{ color: 'var(--danger)' }}

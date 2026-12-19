@@ -8,6 +8,7 @@
 
 :root,
 [data-mode='light'] {
+  color-scheme: light;
   --bg-base: #eff7f5;
   --bg-gradient: radial-gradient(circle at 8% 12%, #c9f7e3 0%, #f4fbf9 46%, #c8f5f0 100%);
   --orb-1: rgba(16, 185, 129, 0.38);
@@ -58,6 +59,7 @@
 }
 
 [data-mode='dark'] {
+  color-scheme: dark;
   --bg-base: #06100e;
   --bg-gradient: radial-gradient(circle at 8% 12%, #0c352c 0%, #071210 48%, #092629 100%);
   --orb-1: rgba(52, 211, 153, 0.26);
@@ -313,6 +315,22 @@ body {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* Polished native select dropdowns, checkboxes & date pickers */
+select.liquid-input option {
+  background: #ffffff;
+  color: #0a1f1b;
+}
+[data-mode='dark'] select.liquid-input option {
+  background: #0c1f1b;
+  color: #eefaf6;
+}
+input[type='checkbox'] {
+  accent-color: var(--accent);
+  width: 1rem;
+  height: 1rem;
+  border-radius: 0.35rem;
 }
 
 /* Custom sleek scrollbar */

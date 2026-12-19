@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Edit2, Mail, MapPin, Phone, Plus, Trash2, Truck } from 'lucide-react';
+import { useConfirm } from '../components/ConfirmDialog';
 import { LiquidCard } from '../components/LiquidCard';
 import { Modal } from '../components/Modal';
 import { StatusBadge } from '../components/StatusBadge';
+import { useToast } from '../components/Toast';
 import { useAuth } from '../contexts/AuthContext';
 import { createApi } from '../lib/api';
 import type { Supplier } from '../types';
@@ -12,6 +14,8 @@ export function SuppliersPage() {
   const { user, accessToken, isPreviewMode } = useAuth();
   const isAdmin = user?.role === 'admin';
   const qc = useQueryClient();
+  const confirm = useConfirm();
+  const toastNotify = useToast();
   const api = createApi(accessToken, isPreviewMode, user?.full_name);
 
   const [editing, setEditing] = useState<Partial<Supplier> | null>(null);
@@ -32,7 +36,11 @@ export function SuppliersPage() {
 
   const delMut = useMutation({
     mutationFn: (id: string) => api.deleteSupplier(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['suppliers'] }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ['suppliers'] });
+      toastNotify('Supplier deleted.', 'warning');
+    },
+    onError: (err) => toastNotify(err instanceof Error ? err.message : 'Delete failed.', 'danger'),
   });
 
   return (
@@ -71,8 +79,16 @@ export function SuppliersPage() {
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (confirm(`Delete supplier ${s.company_name}?`)) delMut.mutate(s.id);
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: 'Delete supplier?',
+                          description: `Remove ${s.company_name} from your suppliers directory? Existing batches will remain intact.`,
+                          detail: `${s.batch_count ?? 0} linked batch(es)`,
+                          confirmLabel: 'Delete supplier',
+                          cancelLabel: 'Cancel',
+                          tone: 'danger',
+                        });
+                        if (ok) delMut.mutate(s.id);
                       }}
                       className="p-1.5 rounded-xl hover:bg-[var(--danger-soft)]"
                       style={{ color: 'var(--danger)' }}

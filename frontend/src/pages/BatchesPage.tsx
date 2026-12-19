@@ -3,10 +3,12 @@ import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus, QrCode, ScanLine, Search, ShieldAlert, Trash2 } from 'lucide-react';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
+import { useConfirm } from '../components/ConfirmDialog';
 import { LiquidCard } from '../components/LiquidCard';
 import { Modal } from '../components/Modal';
 import { QrLabelModal } from '../components/QrLabelModal';
 import { StatusBadge } from '../components/StatusBadge';
+import { useToast } from '../components/Toast';
 import { useAuth } from '../contexts/AuthContext';
 import { createApi } from '../lib/api';
 import type { MedicineBatch } from '../types';
@@ -15,6 +17,8 @@ export function BatchesPage() {
   const [searchParams] = useSearchParams();
   const { user, accessToken, isPreviewMode } = useAuth();
   const qc = useQueryClient();
+  const confirm = useConfirm();
+  const toastNotify = useToast();
   const api = createApi(accessToken, isPreviewMode, user?.full_name);
 
   const [search, setSearch] = useState('');
@@ -71,11 +75,20 @@ export function BatchesPage() {
   const actMut = useMutation({
     mutationFn: ({ id, action }: { id: string; action: 'quarantine' | 'dispose' | 'restore' }) =>
       api.batchAction(id, action),
-    onSuccess: () => {
+    onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: ['batches'] });
       qc.invalidateQueries({ queryKey: ['dashboard'] });
       qc.invalidateQueries({ queryKey: ['transactions'] });
+      toastNotify(
+        vars.action === 'dispose'
+          ? 'Batch disposed and logged in the audit ledger.'
+          : vars.action === 'quarantine'
+            ? 'Batch moved to Quarantine.'
+            : 'Batch restored to active stock.',
+        vars.action === 'dispose' ? 'warning' : 'safe'
+      );
     },
+    onError: (err) => toastNotify(err instanceof Error ? err.message : 'Batch action failed.', 'danger'),
   });
 
   const handleScanDetected = async (code: string) => {
@@ -255,10 +268,16 @@ export function BatchesPage() {
                     {b.quantity_remaining > 0 && (
                       <button
                         type="button"
-                        onClick={() => {
-                          if (confirm(`Dispose all remaining units in ${b.batch_number}?`)) {
-                            actMut.mutate({ id: b.id, action: 'dispose' });
-                          }
+                        onClick={async () => {
+                          const ok = await confirm({
+                            title: 'Dispose batch?',
+                            description: `This will permanently zero out all ${b.quantity_remaining} remaining unit(s) of ${b.medicine_name} and log a disposal record.`,
+                            detail: `Batch: ${b.batch_number} · Exp: ${b.expiry_date}`,
+                            confirmLabel: 'Dispose batch',
+                            cancelLabel: 'Keep batch',
+                            tone: 'danger',
+                          });
+                          if (ok) actMut.mutate({ id: b.id, action: 'dispose' });
                         }}
                         className="p-1.5 rounded-xl hover:bg-[var(--danger-soft)]"
                         style={{ color: 'var(--danger)' }}
