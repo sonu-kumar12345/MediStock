@@ -33,10 +33,33 @@ export function DashboardPage() {
   const { resolvedMode } = useTheme();
   const api = createApi(accessToken, isPreviewMode, user?.full_name);
 
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ['dashboard', isPreviewMode],
     queryFn: () => api.getDashboard(),
   });
+
+  if (isError) {
+    return (
+      <LiquidCard strong className="p-8 max-w-lg mx-auto text-center space-y-4">
+        <div className="w-11 h-11 rounded-2xl mx-auto flex items-center justify-center" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}>
+          <AlertTriangle className="w-5 h-5" />
+        </div>
+        <div className="space-y-1">
+          <h2 className="text-lg font-bold">Could not load dashboard</h2>
+          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+            {error instanceof Error ? error.message : 'Unable to fetch data from Supabase.'}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void refetch()}
+          className="liquid-btn-primary px-5 py-2.5 rounded-full text-xs font-semibold"
+        >
+          Retry
+        </button>
+      </LiquidCard>
+    );
+  }
 
   if (isLoading || !data) {
     return (

@@ -13,10 +13,22 @@ interface AuthContextValue {
   sendPasswordReset: (email: string) => Promise<void>;
   enterPreviewMode: (role?: 'admin' | 'staff') => void;
   signOut: () => Promise<void>;
+  resetSession: () => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 const PREVIEW_KEY = 'medistock_preview_user';
+
+function clearSupabaseStorageTokens() {
+  try {
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith('sb-') && k.endsWith('-auth-token'))
+      .forEach((k) => localStorage.removeItem(k));
+    localStorage.removeItem(PREVIEW_KEY);
+  } catch {
+    // ignore storage access issues
+  }
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<UserProfile | null>(null);
@@ -26,8 +38,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isPreviewMode, setIsPreviewMode] = useState(false);
 
   // Step 1: Track Supabase auth session synchronously inside onAuthStateChange.
-  // IMPORTANT: Never await supabase.from(...) inside onAuthStateChange — doing so deadlocks
-  // Supabase JS v2's exclusive navigator.locks auth lock!
+  // Never await supabase.from(...) inside onAuthStateChange — doing so deadlocks
+  // Supabase JS v2's exclusive navigator.locks auth lock.
   useEffect(() => {
     let active = true;
 
@@ -45,13 +57,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    const applySessionUser = (session: { access_token: string; user: { id: string; email?: string; user_metadata?: Record<string, unknown> } } | null) => {
+    const applySessionUser = (
+      session: {
+        access_token: string;
+        user: { id: string; email?: string; user_metadata?: Record<string, unknown> };
+      } | null
+    ) => {
       if (!active) return;
       if (session?.user) {
         const email = session.user.email || '';
-        const metaName = typeof session.user.user_metadata?.full_name === 'string'
-          ? session.user.user_metadata.full_name
-          : email.split('@')[0];
+        const metaName =
+          typeof session.user.user_metadata?.full_name === 'string'
+            ? session.user.user_metadata.full_name
+            : email.split('@')[0];
         setAccessToken(session.access_token);
         setSessionUserId(session.user.id);
         setUser((prev) =>
@@ -71,26 +89,44 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     };
 
-    // Safety fallback so loading screen can never hang indefinitely
+    // Fast safety timeout so loading screen can never hang indefinitely
     const safetyTimer = window.setTimeout(() => {
       if (active) setLoading(false);
-    }, 4000);
+    }, 2500);
 
     supabase.auth
       .getSession()
-      .then(({ data }) => {
+      .then(async ({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          // Stale/revoked refresh token — clean it out silently so user can sign in cleanly
+          clearSupabaseStorageTokens();
+          try {
+            await supabase!.auth.signOut({ scope: 'local' });
+          } catch {
+            // ignore
+          }
+          applySessionUser(null);
+          return;
+        }
         applySessionUser(data.session);
       })
       .catch(() => {
-        // Ignore transient session read error and allow user to sign in cleanly
+        clearSupabaseStorageTokens();
+        applySessionUser(null);
       })
       .finally(() => {
+        window.clearTimeout(safetyTimer);
         if (active) setLoading(false);
       });
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       // Strictly synchronous — no Supabase REST calls inside this callback!
-      applySessionUser(session);
+      if (event === 'SIGNED_OUT') {
+        applySessionUser(null);
+      } else {
+        applySessionUser(session);
+      }
       if (active) setLoading(false);
     });
 
@@ -173,17 +209,26 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setUser(previewUser);
   };
 
-  const signOut = async () => {
-    if (isPreviewMode) {
-      localStorage.removeItem(PREVIEW_KEY);
-      setIsPreviewMode(false);
-      setUser(null);
-      return;
-    }
-    if (supabase) await supabase.auth.signOut();
+  const resetSession = () => {
+    clearSupabaseStorageTokens();
+    setIsPreviewMode(false);
     setUser(null);
     setSessionUserId(null);
     setAccessToken(null);
+    setLoading(false);
+  };
+
+  const signOut = async () => {
+    try {
+      if (!isPreviewMode && supabase) {
+        // Use local scope first so expired/revoked remote sessions never cause 403 logout loops
+        await supabase.auth.signOut({ scope: 'local' });
+      }
+    } catch {
+      // Always finish clearing client session even if server returned 403 session_not_found
+    } finally {
+      resetSession();
+    }
   };
 
   return (
@@ -199,6 +244,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         sendPasswordReset,
         enterPreviewMode,
         signOut,
+        resetSession,
       }}
     >
       {children}

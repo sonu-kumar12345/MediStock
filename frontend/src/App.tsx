@@ -1,5 +1,6 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { Loader2 } from 'lucide-react';
 import { AppShell } from './components/AppShell';
 import { useAuth } from './contexts/AuthContext';
 import { AlertsPage } from './pages/AlertsPage';
@@ -13,16 +14,45 @@ import { SettingsPage } from './pages/SettingsPage';
 import { SuppliersPage } from './pages/SuppliersPage';
 import { TransactionsPage } from './pages/TransactionsPage';
 
+function LoadingScreen() {
+  const { resetSession } = useAuth();
+  const [showRecovery, setShowRecovery] = useState(false);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setShowRecovery(true), 2500);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  return (
+    <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-4">
+      <div className="liquid-canvas" aria-hidden="true">
+        <div className="liquid-orb liquid-orb-1" />
+        <div className="liquid-orb liquid-orb-2" />
+      </div>
+      <div className="liquid-glass-strong px-6 py-4 rounded-full text-sm font-semibold inline-flex items-center gap-2.5">
+        <Loader2 className="w-4 h-4 animate-spin" style={{ color: 'var(--accent)' }} />
+        Loading MediStock...
+      </div>
+      {showRecovery && (
+        <button
+          type="button"
+          onClick={() => {
+            resetSession();
+            window.location.assign('/login');
+          }}
+          className="text-xs font-semibold underline hover:opacity-80"
+          style={{ color: 'var(--accent)' }}
+        >
+          Taking too long? Reset session &amp; sign in
+        </button>
+      )}
+    </div>
+  );
+}
+
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="liquid-canvas" />
-        <div className="liquid-glass px-6 py-4 rounded-full text-sm font-semibold">Loading MediStock...</div>
-      </div>
-    );
-  }
+  if (loading) return <LoadingScreen />;
   if (!user) return <Navigate to="/login" replace />;
   return <AppShell>{children}</AppShell>;
 }
@@ -38,10 +68,7 @@ export function App() {
         path="/"
         element={
           loading ? (
-            <div className="min-h-screen flex items-center justify-center">
-              <div className="liquid-canvas" />
-              <div className="liquid-glass px-6 py-4 rounded-full text-sm font-semibold">Loading MediStock...</div>
-            </div>
+            <LoadingScreen />
           ) : user ? (
             <ProtectedRoute><DashboardPage /></ProtectedRoute>
           ) : (
