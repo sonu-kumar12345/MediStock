@@ -637,7 +637,12 @@ export function createApi(token: string | null, isPreview: boolean, currentUserN
       }
     },
 
-    async lookupCode(code: string) {
+    async lookupCode(
+      code: string
+    ): Promise<
+      | { match_type: 'batch'; batch: MedicineBatch }
+      | { match_type: 'medicine'; medicine: Medicine; batches: MedicineBatch[] }
+    > {
       if (!isPreview) return req(`/scanner/lookup/${encodeURIComponent(code)}`, token);
       const store = getDemoStore();
       const batches = enrichDemoBatches(store);

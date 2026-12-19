@@ -333,6 +333,17 @@ input[type='checkbox'] {
   border-radius: 0.35rem;
 }
 
+/* Smooth rounded viewport for html5-qrcode camera stream */
+[id^='medistock-qr-region-'] video {
+  width: 100% !important;
+  height: auto !important;
+  border-radius: 1rem;
+  object-fit: cover;
+}
+[id^='medistock-qr-region-'] img {
+  display: none !important;
+}
+
 /* Custom sleek scrollbar */
 ::-webkit-scrollbar {
   width: 8px;

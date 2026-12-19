@@ -94,10 +94,17 @@ export function BatchesPage() {
   const handleScanDetected = async (code: string) => {
     setSearch(code);
     try {
-      await api.lookupCode(code);
-      setToast({ tone: 'safe', msg: `Matched code "${code}" — filtered below.` });
+      const res = await api.lookupCode(code);
+      const label =
+        res.match_type === 'batch'
+          ? `Matched batch ${res.batch.batch_number} (${res.batch.medicine_name})`
+          : `Matched medicine ${res.medicine.generic_name}`;
+      toastNotify(label, 'safe');
+      setToast({ tone: 'safe', msg: `${label} — filtered below.` });
     } catch (err) {
-      setToast({ tone: 'warning', msg: err instanceof Error ? err.message : `No match for "${code}".` });
+      const msg = err instanceof Error ? err.message : `No match for "${code}".`;
+      toastNotify(msg, 'warning');
+      setToast({ tone: 'warning', msg });
     }
   };
 
