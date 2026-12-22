@@ -58,6 +58,11 @@ CREATE POLICY "invoices_insert_authenticated" ON public.invoices
     FOR INSERT TO authenticated
     WITH CHECK (created_by = (SELECT auth.uid()));
 
+CREATE POLICY "invoices_update_own_or_admin" ON public.invoices
+    FOR UPDATE TO authenticated
+    USING (created_by = (SELECT auth.uid()) OR private.is_admin())
+    WITH CHECK (created_by = (SELECT auth.uid()) OR private.is_admin());
+
 CREATE POLICY "invoice_items_select_authenticated" ON public.invoice_items
     FOR SELECT TO authenticated
     USING (true);
