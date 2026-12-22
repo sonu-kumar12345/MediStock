@@ -160,3 +160,54 @@ export interface FefoPreviewResponse {
   will_trigger_low_stock: boolean;
   allocations: FefoAllocationLine[];
 }
+
+export type PaymentMethod = 'cash' | 'upi' | 'card' | 'other';
+
+export interface InvoiceItem {
+  id?: string;
+  invoice_id?: string;
+  medicine_id: string;
+  medicine_name: string;
+  brand_name: string;
+  strength: string;
+  barcode?: string | null;
+  quantity: number;
+  unit_price: number;
+  line_total: number;
+  batch_allocations: Array<{
+    batch_id: string;
+    batch_number: string;
+    expiry_date: string;
+    quantity_deducted: number;
+    quantity_after: number;
+  }>;
+}
+
+export interface Invoice {
+  id: string;
+  invoice_number: string;
+  customer_name: string;
+  customer_phone: string;
+  payment_method: PaymentMethod;
+  payment_status: 'paid' | 'cancelled';
+  subtotal: number;
+  discount_amount: number;
+  tax_rate: number;
+  tax_amount: number;
+  total_amount: number;
+  notes: string;
+  cashier_name?: string;
+  created_by?: string | null;
+  created_at: string;
+  items: InvoiceItem[];
+}
+
+export interface CompleteSalePayload {
+  items: Array<{ medicine_id: string; quantity: number }>;
+  customer_name?: string;
+  customer_phone?: string;
+  payment_method: PaymentMethod;
+  discount_amount?: number;
+  tax_rate?: number;
+  notes?: string;
+}

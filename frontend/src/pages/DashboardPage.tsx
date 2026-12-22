@@ -91,7 +91,15 @@ export function DashboardPage() {
             Live expiry &amp; stock health across every medicine batch, prioritized by FEFO.
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => navigate('/billing')}
+            className="px-4 py-2 rounded-full liquid-glass text-xs font-semibold inline-flex items-center gap-1.5 hover:scale-[1.02] transition-transform"
+          >
+            POS Billing
+            <ArrowUpRight className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+          </button>
           <button
             type="button"
             onClick={() => navigate('/transactions?tab=dispense')}

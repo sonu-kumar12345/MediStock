@@ -9,9 +9,12 @@ import type {
   AlertNotification,
   AppSettings,
   ColorMode,
+  CompleteSalePayload,
   DashboardData,
   FefoAllocationLine,
   FefoPreviewResponse,
+  Invoice,
+  InvoiceItem,
   Medicine,
   MedicineBatch,
   ReportLog,
@@ -656,5 +659,64 @@ export const supabaseApi = {
     const { data, error } = await sb.from('profiles').update({ role }).eq('id', userId).select().single();
     if (error) throw error;
     return data;
+  },
+
+  async getInvoices(): Promise<Invoice[]> {
+    const sb = getClient();
+    const [invRes, itemsRes] = await Promise.all([
+      sb.from('invoices').select('*').order('created_at', { ascending: false }).limit(100),
+      sb.from('invoice_items').select('*'),
+    ]);
+    if (invRes.error) throw invRes.error;
+    if (itemsRes.error) throw itemsRes.error;
+
+    const byInv = new Map<string, InvoiceItem[]>();
+    for (const raw of itemsRes.data || []) {
+      const list = byInv.get(raw.invoice_id) || [];
+      list.push({
+        ...raw,
+        unit_price: Number(raw.unit_price),
+        line_total: Number(raw.line_total),
+        batch_allocations: Array.isArray(raw.batch_allocations) ? raw.batch_allocations : [],
+      });
+      byInv.set(raw.invoice_id, list);
+    }
+
+    return (invRes.data || []).map((inv) => ({
+      ...inv,
+      subtotal: Number(inv.subtotal),
+      discount_amount: Number(inv.discount_amount),
+      tax_rate: Number(inv.tax_rate),
+      tax_amount: Number(inv.tax_amount),
+      total_amount: Number(inv.total_amount),
+      items: byInv.get(inv.id) || [],
+    })) as Invoice[];
+  },
+
+  async completeSale(payload: CompleteSalePayload): Promise<Invoice> {
+    const sb = getClient();
+    const { data, error } = await sb.rpc('complete_sale', {
+      p_items: payload.items,
+      p_customer_name: payload.customer_name || 'Walk-in Customer',
+      p_customer_phone: payload.customer_phone || '',
+      p_payment_method: payload.payment_method,
+      p_discount_amount: payload.discount_amount || 0,
+      p_tax_rate: payload.tax_rate || 0,
+      p_notes: payload.notes || '',
+    });
+    if (error) throw new Error(error.message);
+    return {
+      ...(data as Invoice),
+      subtotal: Number(data.subtotal),
+      discount_amount: Number(data.discount_amount),
+      tax_rate: Number(data.tax_rate),
+      tax_amount: Number(data.tax_amount),
+      total_amount: Number(data.total_amount),
+      items: (data.items || []).map((item: InvoiceItem) => ({
+        ...item,
+        unit_price: Number(item.unit_price),
+        line_total: Number(item.line_total),
+      })),
+    };
   },
 };

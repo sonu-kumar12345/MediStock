@@ -6,6 +6,7 @@ import { useAuth } from './contexts/AuthContext';
 import { AlertsPage } from './pages/AlertsPage';
 import { AuthPage } from './pages/AuthPage';
 import { BatchesPage } from './pages/BatchesPage';
+import { BillingPage } from './pages/BillingPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { LandingPage } from './pages/LandingPage';
 import { MedicinesPage } from './pages/MedicinesPage';
@@ -76,6 +77,7 @@ export function App() {
           )
         }
       />
+      <Route path="/billing" element={<ProtectedRoute><BillingPage /></ProtectedRoute>} />
       <Route path="/medicines" element={<ProtectedRoute><MedicinesPage /></ProtectedRoute>} />
       <Route path="/batches" element={<ProtectedRoute><BatchesPage /></ProtectedRoute>} />
       <Route path="/transactions" element={<ProtectedRoute><TransactionsPage /></ProtectedRoute>} />

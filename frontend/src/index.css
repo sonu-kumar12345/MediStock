@@ -365,10 +365,26 @@ input[type='checkbox'] {
   .liquid-canvas {
     display: none !important;
   }
-  .liquid-glass {
+  body {
+    background: #ffffff !important;
+  }
+  .liquid-glass,
+  .liquid-glass-strong {
     box-shadow: none !important;
     background: #ffffff !important;
     color: #000000 !important;
     border: 1px solid #d1d5db !important;
+    backdrop-filter: none !important;
+  }
+  /* When an invoice modal is open, isolate the invoice cleanly for printing */
+  body:has(#medistock-printable-invoice) main,
+  body:has(#medistock-printable-invoice) header {
+    display: none !important;
+  }
+  #medistock-printable-invoice {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    width: 100% !important;
   }
 }

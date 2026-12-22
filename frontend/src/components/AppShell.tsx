@@ -20,6 +20,7 @@ import { StatusBadge } from './StatusBadge';
 
 const NAV_ITEMS = [
   { to: '/', label: 'Overview' },
+  { to: '/billing', label: 'Billing' },
   { to: '/medicines', label: 'Medicines' },
   { to: '/batches', label: 'Batches' },
   { to: '/transactions', label: 'Stock In/Out' },

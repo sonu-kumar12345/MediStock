@@ -9,6 +9,7 @@ import {
   LayoutDashboard,
   Moon,
   Pill,
+  Receipt,
   Search,
   Settings,
   Sun,
@@ -37,6 +38,7 @@ export function CommandPalette({
   const actions = useMemo(
     () => [
       { label: 'Overview Dashboard', hint: 'Page', icon: LayoutDashboard, run: () => navigate('/') },
+      { label: 'POS Billing & Invoices', hint: 'Barcode Billing', icon: Receipt, run: () => navigate('/billing') },
       { label: 'Medicines Catalog', hint: 'Page', icon: Pill, run: () => navigate('/medicines') },
       { label: 'Batches & Scanner', hint: 'Page', icon: Layers, run: () => navigate('/batches') },
       { label: 'Stock In / FEFO Dispense', hint: 'Page', icon: ArrowLeftRight, run: () => navigate('/transactions') },

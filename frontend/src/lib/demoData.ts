@@ -8,6 +8,7 @@
 import type {
   AlertNotification,
   AppSettings,
+  Invoice,
   Medicine,
   MedicineBatch,
   ReportLog,
@@ -103,6 +104,7 @@ export interface DemoStore {
   alerts: AlertNotification[];
   reportLogs: ReportLog[];
   users: UserProfile[];
+  invoices: Invoice[];
 }
 
 export function createInitialDemoStore(): DemoStore {
@@ -280,6 +282,7 @@ export function createInitialDemoStore(): DemoStore {
       { id: 'u-2', full_name: 'Allenki Hasini', email: 'hasini@medistock.local', role: 'staff', color_mode: 'light', last_login_at: new Date(Date.now() - 7_200_000).toISOString() },
       { id: 'u-3', full_name: 'Seervi Bhavana', email: 'bhavana@medistock.local', role: 'staff', color_mode: 'system', last_login_at: new Date(Date.now() - 28_800_000).toISOString() },
     ],
+    invoices: [],
   };
 }
 

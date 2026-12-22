@@ -15,9 +15,12 @@ import type {
   AlertNotification,
   AppSettings,
   ColorMode,
+  CompleteSalePayload,
   DashboardData,
   FefoAllocationLine,
   FefoPreviewResponse,
+  Invoice,
+  InvoiceItem,
   Medicine,
   MedicineBatch,
   ReportLog,
@@ -696,6 +699,121 @@ export function createApi(token: string | null, isPreview: boolean, currentUserN
       if (u) u.role = role;
       saveDemoStore(store);
       return u;
+    },
+
+    async getInvoices(): Promise<Invoice[]> {
+      if (!isPreview) {
+        return supabaseApi.getInvoices();
+      }
+      const store = getDemoStore();
+      return store.invoices || [];
+    },
+
+    async completeSale(payload: CompleteSalePayload): Promise<Invoice> {
+      if (!isPreview) {
+        return supabaseApi.completeSale(payload);
+      }
+      const store = getDemoStore();
+      if (!payload.items.length) throw new Error('Add at least one medicine to generate a bill.');
+      const plans: Array<{ med: typeof store.medicinesRaw[number]; plan: FefoPreviewResponse; qty: number }> = [];
+      for (const reqItem of payload.items) {
+        const med = store.medicinesRaw.find((m) => m.id === reqItem.medicine_id);
+        if (!med) throw new Error('Medicine not found.');
+        const plan = computeDemoFefo(store, reqItem.medicine_id, reqItem.quantity);
+        plans.push({ med, plan, qty: reqItem.quantity });
+      }
+
+      const invoiceNumber = `INV-${new Date().toISOString().slice(0, 10).replace(/-/g, '')}-${String((store.invoices?.length || 0) + 1).padStart(4, '0')}`;
+      const invoiceId = `inv-${Date.now()}`;
+      let subtotal = 0;
+      const items: InvoiceItem[] = [];
+
+      for (const { med, plan, qty } of plans) {
+        for (const line of plan.allocations) {
+          const b = store.batchesRaw.find((x) => x.id === line.batch_id);
+          if (b) {
+            b.quantity_remaining = line.quantity_after;
+            b.status = line.new_status;
+          }
+          store.transactions.unshift({
+            id: `tx-${Date.now()}-${line.batch_id}`,
+            transaction_type: 'stock_out',
+            medicine_id: med.id,
+            batch_id: line.batch_id,
+            quantity: line.quantity_deducted,
+            recipient_or_department: payload.customer_name || 'Walk-in Customer',
+            reference_note: `POS Bill ${invoiceNumber} (${payload.payment_method.toUpperCase()})`,
+            performed_by_name: currentUserName,
+            medicine_name: med.generic_name,
+            batch_number: line.batch_number,
+            created_at: new Date().toISOString(),
+          });
+        }
+        const unitPrice = Number(med.unit_price || 0);
+        const lineTotal = Number((unitPrice * qty).toFixed(2));
+        subtotal += lineTotal;
+        items.push({
+          medicine_id: med.id,
+          medicine_name: med.generic_name,
+          brand_name: med.brand_name,
+          strength: med.strength,
+          barcode: med.barcode,
+          quantity: qty,
+          unit_price: unitPrice,
+          line_total: lineTotal,
+          batch_allocations: plan.allocations.map((a) => ({
+            batch_id: a.batch_id,
+            batch_number: a.batch_number,
+            expiry_date: a.expiry_date,
+            quantity_deducted: a.quantity_deducted,
+            quantity_after: a.quantity_after,
+          })),
+        });
+
+        if (plan.will_trigger_low_stock) {
+          store.alerts.unshift({
+            id: `alt-low-${Date.now()}-${med.id}`,
+            alert_type: 'low_stock',
+            medicine_id: med.id,
+            severity: plan.remaining_after_dispense === 0 ? 'critical' : 'warning',
+            channel: 'sms_sim',
+            recipient: store.settings.alert_sms_recipient,
+            message: `LOW STOCK after ${invoiceNumber}: ${med.generic_name} has ${plan.remaining_after_dispense} unit(s) left.`,
+            delivery_status: 'sent_simulated',
+            is_resolved: false,
+            medicine_name: med.generic_name,
+            batch_number: '—',
+            created_at: new Date().toISOString(),
+          });
+        }
+      }
+
+      const discount = Math.min(subtotal, Math.max(0, Number(payload.discount_amount || 0)));
+      const taxRate = Math.min(100, Math.max(0, Number(payload.tax_rate || 0)));
+      const taxable = subtotal - discount;
+      const taxAmount = Number(((taxable * taxRate) / 100).toFixed(2));
+      const total = Number((taxable + taxAmount).toFixed(2));
+
+      const invoice: Invoice = {
+        id: invoiceId,
+        invoice_number: invoiceNumber,
+        customer_name: payload.customer_name?.trim() || 'Walk-in Customer',
+        customer_phone: payload.customer_phone?.trim() || '',
+        payment_method: payload.payment_method,
+        payment_status: 'paid',
+        subtotal: Number(subtotal.toFixed(2)),
+        discount_amount: Number(discount.toFixed(2)),
+        tax_rate: taxRate,
+        tax_amount: taxAmount,
+        total_amount: total,
+        notes: payload.notes || '',
+        cashier_name: currentUserName,
+        created_at: new Date().toISOString(),
+        items,
+      };
+      store.invoices = [invoice, ...(store.invoices || [])];
+      saveDemoStore(store);
+      return invoice;
     },
   };
 }
