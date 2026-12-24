@@ -2,9 +2,11 @@ import { useMemo, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Banknote,
+  CalendarDays,
   CheckCircle2,
   CreditCard,
   Download,
+  FileSpreadsheet,
   Minus,
   Plus,
   Printer,
@@ -15,7 +17,17 @@ import {
   Smartphone,
   Trash2,
   Wallet,
+  X,
 } from 'lucide-react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { BarcodeScannerModal } from '../components/BarcodeScannerModal';
 import { useConfirm } from '../components/ConfirmDialog';
 import { InvoiceModal } from '../components/InvoiceModal';
@@ -23,9 +35,31 @@ import { LiquidCard } from '../components/LiquidCard';
 import { StatusBadge } from '../components/StatusBadge';
 import { useToast } from '../components/Toast';
 import { useAuth } from '../contexts/AuthContext';
+import { useTheme } from '../contexts/ThemeContext';
 import { createApi } from '../lib/api';
 import { downloadInvoicePdf, formatINR } from '../lib/invoicePdf';
 import type { Invoice, Medicine, PaymentMethod } from '../types';
+
+function toLocalDateKey(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso).slice(0, 10);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function formatDayLabel(dateKey: string): string {
+  const d = new Date(`${dateKey}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return dateKey;
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+function formatShortDay(dateKey: string): string {
+  const d = new Date(`${dateKey}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return dateKey;
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+}
 
 interface CartLine {
   medicine: Medicine;
@@ -43,6 +77,8 @@ const PAYMENT_OPTIONS: Array<{ id: PaymentMethod; label: string; icon: typeof Ba
 
 export function BillingPage() {
   const { user, accessToken, isPreviewMode } = useAuth();
+  const { resolvedMode } = useTheme();
+  const isDark = resolvedMode === 'dark';
   const qc = useQueryClient();
   const confirm = useConfirm();
   const toast = useToast();
@@ -52,6 +88,7 @@ export function BillingPage() {
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [historySearch, setHistorySearch] = useState('');
+  const [selectedDay, setSelectedDay] = useState<string | null>(null);
   const [scannerOpen, setScannerOpen] = useState(false);
 
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -263,25 +300,119 @@ export function BillingPage() {
 
   const filteredInvoices = useMemo(() => {
     const q = historySearch.trim().toLowerCase();
-    if (!q) return invoices;
-    return invoices.filter(
-      (inv) =>
+    return invoices.filter((inv) => {
+      if (selectedDay && toLocalDateKey(inv.created_at) !== selectedDay) return false;
+      if (!q) return true;
+      return (
         inv.invoice_number.toLowerCase().includes(q) ||
         inv.customer_name.toLowerCase().includes(q) ||
         inv.payment_method.toLowerCase().includes(q) ||
         inv.items.some((i) => i.medicine_name.toLowerCase().includes(q))
-    );
-  }, [invoices, historySearch]);
+      );
+    });
+  }, [invoices, historySearch, selectedDay]);
+
+  const dailySales = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        dateKey: string;
+        label: string;
+        shortLabel: string;
+        bills: number;
+        units: number;
+        cash: number;
+        upi: number;
+        cardOther: number;
+        subtotal: number;
+        discount: number;
+        tax: number;
+        total: number;
+      }
+    >();
+
+    for (const inv of invoices) {
+      const key = toLocalDateKey(inv.created_at);
+      const entry =
+        map.get(key) || {
+          dateKey: key,
+          label: formatDayLabel(key),
+          shortLabel: formatShortDay(key),
+          bills: 0,
+          units: 0,
+          cash: 0,
+          upi: 0,
+          cardOther: 0,
+          subtotal: 0,
+          discount: 0,
+          tax: 0,
+          total: 0,
+        };
+      const amt = Number(inv.total_amount || 0);
+      entry.bills += 1;
+      entry.units += inv.items.reduce((a, b) => a + b.quantity, 0);
+      if (inv.payment_method === 'cash') entry.cash += amt;
+      else if (inv.payment_method === 'upi') entry.upi += amt;
+      else entry.cardOther += amt;
+      entry.subtotal += Number(inv.subtotal || 0);
+      entry.discount += Number(inv.discount_amount || 0);
+      entry.tax += Number(inv.tax_amount || 0);
+      entry.total += amt;
+      map.set(key, entry);
+    }
+
+    return Array.from(map.values()).sort((a, b) => b.dateKey.localeCompare(a.dateKey));
+  }, [invoices]);
+
+  const dailyChartData = useMemo(
+    () =>
+      [...dailySales]
+        .slice(0, 14)
+        .reverse()
+        .map((d) => ({
+          ...d,
+          total: Number(d.total.toFixed(2)),
+        })),
+    [dailySales]
+  );
+
+  const exportDailyCsv = () => {
+    const headers = ['Date', 'Bills', 'Units Sold', 'Cash (INR)', 'UPI (INR)', 'Card/Other (INR)', 'Subtotal (INR)', 'Discount (INR)', 'Tax (INR)', 'Total Revenue (INR)'];
+    const rows = dailySales.map((d) => [
+      d.dateKey,
+      d.bills,
+      d.units,
+      d.cash.toFixed(2),
+      d.upi.toFixed(2),
+      d.cardOther.toFixed(2),
+      d.subtotal.toFixed(2),
+      d.discount.toFixed(2),
+      d.tax.toFixed(2),
+      d.total.toFixed(2),
+    ]);
+    const csv = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `medistock_daily_sales_${toLocalDateKey(new Date().toISOString())}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('Daily sales history CSV downloaded.', 'safe');
+  };
 
   const historyStats = useMemo(() => {
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const todayInvs = invoices.filter((i) => String(i.created_at).slice(0, 10) === todayStr);
+    const todayStr = toLocalDateKey(new Date().toISOString());
+    const todayEntry = dailySales.find((d) => d.dateKey === todayStr);
     return {
-      todayRevenue: todayInvs.reduce((s, i) => s + Number(i.total_amount), 0),
+      todayRevenue: todayEntry?.total ?? 0,
+      todayBills: todayEntry?.bills ?? 0,
+      totalRevenue: invoices.reduce((s, i) => s + Number(i.total_amount || 0), 0),
       totalBills: invoices.length,
       unitsSold: invoices.reduce((s, i) => s + i.items.reduce((a, b) => a + b.quantity, 0), 0),
+      activeDays: dailySales.length,
     };
-  }, [invoices]);
+  }, [invoices, dailySales]);
 
   return (
     <div className="space-y-4">
@@ -677,36 +808,221 @@ export function BillingPage() {
       ) : (
         /* SALES HISTORY TAB */
         <div className="space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            <LiquidCard className="p-5">
+          {/* KPI Summary Row */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <LiquidCard strong className="p-5">
               <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--accent)' }}>
                 Today&apos;s Revenue
               </div>
               <div className="text-3xl font-extrabold tabular-nums mt-1">{formatINR(historyStats.todayRevenue)}</div>
+              <div className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
+                {historyStats.todayBills} bill(s) today
+              </div>
+            </LiquidCard>
+            <LiquidCard className="p-5">
+              <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--safe)' }}>
+                Total Revenue (All Days)
+              </div>
+              <div className="text-3xl font-extrabold tabular-nums mt-1">{formatINR(historyStats.totalRevenue)}</div>
+              <div className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
+                Across {historyStats.activeDays} active day(s)
+              </div>
             </LiquidCard>
             <LiquidCard className="p-5">
               <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                 Total Bills Generated
               </div>
               <div className="text-3xl font-extrabold tabular-nums mt-1">{historyStats.totalBills}</div>
+              <div className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
+                Completed &amp; paid
+              </div>
             </LiquidCard>
             <LiquidCard className="p-5">
-              <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--safe)' }}>
+              <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--text-muted)' }}>
                 Total Units Sold
               </div>
               <div className="text-3xl font-extrabold tabular-nums mt-1">{historyStats.unitsSold}</div>
+              <div className="text-[11px] mt-1" style={{ color: 'var(--text-muted)' }}>
+                Deducted via FEFO
+              </div>
             </LiquidCard>
           </div>
 
+          {/* Per-Day Selling Amount Chart + Summary Table */}
+          {dailySales.length > 0 && (
+            <div className="grid grid-cols-1 xl:grid-cols-[0.95fr_1.05fr] gap-4">
+              <LiquidCard className="p-5">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <div>
+                    <h2 className="text-base font-bold tracking-tight">Daily Revenue Chart</h2>
+                    <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                      Click any bar to filter invoices for that day
+                    </p>
+                  </div>
+                  <StatusBadge tone="safe" label={`Last ${dailyChartData.length} day(s)`} />
+                </div>
+                <div className="h-[240px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart
+                      data={dailyChartData}
+                      margin={{ top: 8, right: 8, left: -8, bottom: 0 }}
+                      onClick={(state) => {
+                        const idx = state?.activeTooltipIndex;
+                        if (typeof idx === 'number' && dailyChartData[idx]) {
+                          const key = dailyChartData[idx].dateKey;
+                          setSelectedDay((prev) => (prev === key ? null : key));
+                        }
+                      }}
+                    >
+                      <defs>
+                        <linearGradient id="dailySalesGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor={isDark ? '#5EEAD4' : '#10B981'} />
+                          <stop offset="100%" stopColor={isDark ? '#0D9488' : '#065F46'} />
+                        </linearGradient>
+                      </defs>
+                      <CartesianGrid
+                        strokeDasharray="3 3"
+                        vertical={false}
+                        stroke={isDark ? 'rgba(255,255,255,0.08)' : 'rgba(6,78,59,0.08)'}
+                      />
+                      <XAxis
+                        dataKey="shortLabel"
+                        axisLine={false}
+                        tickLine={false}
+                        tick={{ fill: isDark ? '#9EC0B6' : '#5D7873', fontSize: 11 }}
+                      />
+                      <YAxis
+                        axisLine={false}
+                        tickLine={false}
+                        tickFormatter={(v) => `₹${v}`}
+                        tick={{ fill: isDark ? '#9EC0B6' : '#5D7873', fontSize: 11 }}
+                      />
+                      <Tooltip
+                        formatter={(value: number) => [formatINR(value), 'Revenue']}
+                        cursor={{ fill: isDark ? 'rgba(52,211,153,0.08)' : 'rgba(16,185,129,0.08)', radius: 8 }}
+                        contentStyle={{
+                          borderRadius: 14,
+                          border: isDark ? '1px solid rgba(255,255,255,0.18)' : '1px solid rgba(255,255,255,0.9)',
+                          background: isDark ? 'rgba(12,28,25,0.94)' : 'rgba(255,255,255,0.96)',
+                          color: isDark ? '#EEFaf6' : '#0A1F1B',
+                        }}
+                      />
+                      <Bar
+                        dataKey="total"
+                        fill="url(#dailySalesGrad)"
+                        radius={[10, 10, 4, 4]}
+                        maxBarSize={44}
+                        style={{ cursor: 'pointer' }}
+                      />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </LiquidCard>
+
+              <LiquidCard className="p-5 overflow-x-auto">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div className="flex items-center gap-2">
+                    <CalendarDays className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+                    <div>
+                      <h2 className="text-base font-bold tracking-tight">Per-Day Selling History</h2>
+                      <p className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                        Exact daily totals broken down by payment method
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={exportDailyCsv}
+                    className="px-3.5 py-1.5 rounded-full text-xs font-semibold liquid-input inline-flex items-center gap-1.5"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5" style={{ color: 'var(--accent)' }} />
+                    Export CSV
+                  </button>
+                </div>
+
+                <table className="w-full text-xs min-w-[540px]">
+                  <thead>
+                    <tr
+                      className="text-left text-[10px] font-bold uppercase tracking-wider border-b"
+                      style={{ color: 'var(--text-muted)', borderColor: 'var(--divider)' }}
+                    >
+                      <th className="py-2 pr-3">Date</th>
+                      <th className="py-2 pr-3 text-right">Bills</th>
+                      <th className="py-2 pr-3 text-right">Units</th>
+                      <th className="py-2 pr-3 text-right">Cash</th>
+                      <th className="py-2 pr-3 text-right">UPI</th>
+                      <th className="py-2 pr-3 text-right">Card/Other</th>
+                      <th className="py-2 text-right">Day Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y" style={{ borderColor: 'var(--divider)' }}>
+                    {dailySales.map((d) => {
+                      const active = selectedDay === d.dateKey;
+                      const isToday = d.dateKey === toLocalDateKey(new Date().toISOString());
+                      return (
+                        <tr
+                          key={d.dateKey}
+                          onClick={() => setSelectedDay((prev) => (prev === d.dateKey ? null : d.dateKey))}
+                          className="cursor-pointer transition-colors hover:bg-[var(--row-hover)]"
+                          style={active ? { background: 'var(--accent-soft)' } : undefined}
+                        >
+                          <td className="py-2.5 pr-3 font-semibold whitespace-nowrap">
+                            {d.label}{' '}
+                            {isToday && (
+                              <span
+                                className="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                                style={{ background: 'var(--safe-soft)', color: 'var(--safe)' }}
+                              >
+                                Today
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 pr-3 text-right tabular-nums">{d.bills}</td>
+                          <td className="py-2.5 pr-3 text-right tabular-nums">{d.units}</td>
+                          <td className="py-2.5 pr-3 text-right tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                            {formatINR(d.cash)}
+                          </td>
+                          <td className="py-2.5 pr-3 text-right tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                            {formatINR(d.upi)}
+                          </td>
+                          <td className="py-2.5 pr-3 text-right tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                            {formatINR(d.cardOther)}
+                          </td>
+                          <td className="py-2.5 text-right font-extrabold tabular-nums" style={{ color: 'var(--accent)' }}>
+                            {formatINR(d.total)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </LiquidCard>
+            </div>
+          )}
+
+          {/* Individual Invoices List */}
           <LiquidCard className="p-5 space-y-3 overflow-x-auto">
-            <div className="relative max-w-md">
-              <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--text-muted)' }} />
-              <input
-                value={historySearch}
-                onChange={(e) => setHistorySearch(e.target.value)}
-                placeholder="Search invoice #, customer, payment, or medicine..."
-                className="liquid-input w-full rounded-full pl-10 pr-4 py-2 text-xs"
-              />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="relative flex-1 max-w-md min-w-[220px]">
+                <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--text-muted)' }} />
+                <input
+                  value={historySearch}
+                  onChange={(e) => setHistorySearch(e.target.value)}
+                  placeholder="Search invoice #, customer, payment, or medicine..."
+                  className="liquid-input w-full rounded-full pl-10 pr-4 py-2 text-xs"
+                />
+              </div>
+              {selectedDay && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDay(null)}
+                  className="px-3 py-1.5 rounded-full text-xs font-semibold inline-flex items-center gap-1.5"
+                  style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}
+                >
+                  Showing: {formatDayLabel(selectedDay)}
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
 
             {invLoading ? (
