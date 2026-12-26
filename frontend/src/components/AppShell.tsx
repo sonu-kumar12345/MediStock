@@ -77,7 +77,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-30 w-full px-3 sm:px-6 lg:px-8 pt-3 pb-2 no-print">
         <div className="w-full px-3 sm:px-5 py-2 rounded-full liquid-topbar flex items-center justify-between gap-2 sm:gap-3">
           <Link to="/" className="shrink-0">
-            <BrandLogo />
+            <BrandLogo name={user?.shop_name} />
           </Link>
 
           {/* Center floating liquid pill nav (Desktop) */}

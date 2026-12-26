@@ -1,17 +1,54 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Shield, SlidersHorizontal, SunMoon } from 'lucide-react';
+import { Shield, SlidersHorizontal, Store, SunMoon } from 'lucide-react';
 import { LiquidCard } from '../components/LiquidCard';
 import { ModeToggle } from '../components/ModeToggle';
 import { StatusBadge } from '../components/StatusBadge';
+import { useToast } from '../components/Toast';
 import { useAuth } from '../contexts/AuthContext';
 import { createApi } from '../lib/api';
 
 export function SettingsPage() {
-  const { user, accessToken, isPreviewMode } = useAuth();
+  const { user, accessToken, isPreviewMode, updateShopProfile } = useAuth();
+  const toast = useToast();
   const isAdmin = user?.role === 'admin';
   const qc = useQueryClient();
   const api = createApi(accessToken, isPreviewMode, user?.full_name);
+
+  const [shopForm, setShopForm] = useState({
+    shop_name: user?.shop_name || '',
+    shop_phone: user?.shop_phone || '',
+    shop_address: user?.shop_address || '',
+    shop_gst: user?.shop_gst || '',
+  });
+  const [savingShop, setSavingShop] = useState(false);
+
+  useEffect(() => {
+    setShopForm({
+      shop_name: user?.shop_name || '',
+      shop_phone: user?.shop_phone || '',
+      shop_address: user?.shop_address || '',
+      shop_gst: user?.shop_gst || '',
+    });
+  }, [user?.shop_name, user?.shop_phone, user?.shop_address, user?.shop_gst]);
+
+  const handleSaveShop = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingShop(true);
+    try {
+      await updateShopProfile(shopForm);
+      toast(
+        shopForm.shop_name.trim()
+          ? `Shop name saved: "${shopForm.shop_name.trim()}" will appear on all bills & prints!`
+          : 'Shop profile updated.',
+        'safe'
+      );
+    } catch (err) {
+      toast(err instanceof Error ? err.message : 'Failed to save shop details.', 'danger');
+    } finally {
+      setSavingShop(false);
+    }
+  };
 
   const { data: settings } = useQuery({
     queryKey: ['settings', isPreviewMode],
@@ -70,6 +107,75 @@ export function SettingsPage() {
         </div>
         <h1 className="text-3xl font-extrabold tracking-tight mt-0.5">Settings</h1>
       </div>
+
+      {/* Personal Shop / Pharmacy Profile (all owners) */}
+      <LiquidCard strong className="p-6 space-y-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <span className="w-10 h-10 rounded-2xl flex items-center justify-center shrink-0" style={{ background: 'var(--accent-soft)', color: 'var(--accent)' }}>
+              <Store className="w-5 h-5" />
+            </span>
+            <div>
+              <h2 className="text-base font-bold">My Shop / Pharmacy Name</h2>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--text-muted)' }}>
+                Your personal shop name automatically appears in the top bar, printed bills, PDF invoices, and QR stickers.
+              </p>
+            </div>
+          </div>
+          {shopForm.shop_name.trim() && (
+            <StatusBadge tone="safe" label={`Printing as: ${shopForm.shop_name.trim()}`} dot />
+          )}
+        </div>
+
+        <form onSubmit={handleSaveShop} className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="text-xs font-semibold block mb-1">Shop / Pharmacy Name *</label>
+              <input
+                required
+                value={shopForm.shop_name}
+                onChange={(e) => setShopForm({ ...shopForm, shop_name: e.target.value })}
+                placeholder="e.g. Sri Sai Medicals"
+                className="liquid-input w-full rounded-2xl px-3.5 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold block mb-1">Shop Phone Number</label>
+              <input
+                value={shopForm.shop_phone}
+                onChange={(e) => setShopForm({ ...shopForm, shop_phone: e.target.value })}
+                placeholder="e.g. +91-98480-00000"
+                className="liquid-input w-full rounded-2xl px-3.5 py-2.5 text-sm font-mono"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold block mb-1">Shop Address</label>
+              <input
+                value={shopForm.shop_address}
+                onChange={(e) => setShopForm({ ...shopForm, shop_address: e.target.value })}
+                placeholder="e.g. Main Road, Hyderabad"
+                className="liquid-input w-full rounded-2xl px-3.5 py-2.5 text-sm"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-semibold block mb-1">GST / Drug License No. (optional)</label>
+              <input
+                value={shopForm.shop_gst}
+                onChange={(e) => setShopForm({ ...shopForm, shop_gst: e.target.value })}
+                placeholder="e.g. 36ABCDE1234F1Z5"
+                className="liquid-input w-full rounded-2xl px-3.5 py-2.5 text-sm font-mono"
+              />
+            </div>
+          </div>
+          <button
+            type="submit"
+            disabled={savingShop}
+            className="liquid-btn-primary px-6 py-2.5 rounded-full text-xs font-semibold disabled:opacity-60"
+          >
+            {savingShop ? 'Saving...' : 'Save Shop Details'}
+          </button>
+        </form>
+      </LiquidCard>
 
       {/* Appearance card (all users) */}
       <LiquidCard className="p-6 flex flex-wrap items-center justify-between gap-4">

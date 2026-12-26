@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
-import type { UserProfile } from '../types';
+import type { ShopProfile, UserProfile } from '../types';
 
 interface AuthContextValue {
   user: UserProfile | null;
@@ -11,6 +11,7 @@ interface AuthContextValue {
   signUpWithEmail: (fullName: string, email: string, password: string) => Promise<void>;
   signInWithGoogle: () => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
+  updateShopProfile: (details: ShopProfile) => Promise<void>;
   enterPreviewMode: (role?: 'admin' | 'staff') => void;
   signOut: () => Promise<void>;
   resetSession: () => void;
@@ -146,7 +147,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       try {
         const { data } = await supabase!
           .from('profiles')
-          .select('id,full_name,email,role,avatar_url,color_mode,last_login_at')
+          .select('id,full_name,email,role,avatar_url,color_mode,shop_name,shop_address,shop_phone,shop_gst,last_login_at')
           .eq('id', sessionUserId)
           .maybeSingle();
 
@@ -197,6 +198,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (error) throw error;
   };
 
+  const updateShopProfile = async (details: ShopProfile) => {
+    const clean: ShopProfile = {
+      shop_name: details.shop_name.trim(),
+      shop_address: details.shop_address.trim(),
+      shop_phone: details.shop_phone.trim(),
+      shop_gst: details.shop_gst.trim(),
+    };
+
+    if (isPreviewMode || !supabase || !user) {
+      setUser((prev) => {
+        if (!prev) return prev;
+        const next = { ...prev, ...clean };
+        if (isPreviewMode) localStorage.setItem(PREVIEW_KEY, JSON.stringify(next));
+        return next;
+      });
+      return;
+    }
+
+    const { data, error } = await supabase
+      .from('profiles')
+      .update(clean)
+      .eq('id', user.id)
+      .select('id,full_name,email,role,avatar_url,color_mode,shop_name,shop_address,shop_phone,shop_gst,last_login_at')
+      .single();
+    if (error) throw new Error(error.message);
+    if (data) setUser(data as UserProfile);
+  };
+
   const enterPreviewMode = (role: 'admin' | 'staff' = 'admin') => {
     const previewUser: UserProfile = {
       id: 'preview-user',
@@ -242,6 +271,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signUpWithEmail,
         signInWithGoogle,
         sendPasswordReset,
+        updateShopProfile,
         enterPreviewMode,
         signOut,
         resetSession,

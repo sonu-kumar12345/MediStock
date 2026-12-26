@@ -1,4 +1,5 @@
 import { CheckCircle2, Download, Printer, Receipt } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
 import { Modal } from './Modal';
 import { StatusBadge } from './StatusBadge';
 import { downloadInvoicePdf, formatINR } from '../lib/invoicePdf';
@@ -13,7 +14,23 @@ export function InvoiceModal({
   onClose: () => void;
   onNewBill?: () => void;
 }) {
+  const { user } = useAuth();
   if (!invoice) return null;
+
+  const shopName = user?.shop_name?.trim() || 'MediStock';
+  const shopDetails = {
+    shop_name: shopName,
+    shop_address: user?.shop_address || '',
+    shop_phone: user?.shop_phone || '',
+    shop_gst: user?.shop_gst || '',
+  };
+  const shopMetaLine = [
+    user?.shop_address?.trim(),
+    user?.shop_phone?.trim(),
+    user?.shop_gst?.trim() ? `GST/DL: ${user.shop_gst.trim()}` : '',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Modal
@@ -34,10 +51,10 @@ export function InvoiceModal({
             <div>
               <div className="flex items-center gap-2 text-emerald-700 font-extrabold text-xl tracking-tight">
                 <Receipt className="w-5 h-5" />
-                MediStock
+                {shopName}
               </div>
               <div className="text-[11px] font-medium text-slate-500 mt-0.5">
-                Medicine Expiry &amp; Stock Monitoring · POS Invoice
+                {shopMetaLine || 'Medicine Expiry & Stock Monitoring · POS Invoice'}
               </div>
             </div>
             <div className="text-left sm:text-right space-y-1">
@@ -144,7 +161,7 @@ export function InvoiceModal({
           </div>
 
           <div className="hidden print:block text-center text-[10px] text-slate-500 pt-3 border-t border-slate-200">
-            Thank you for shopping at MediStock Pharmacy!
+            Thank you for shopping at {shopName}!
           </div>
         </div>
 
@@ -162,7 +179,7 @@ export function InvoiceModal({
             </button>
             <button
               type="button"
-              onClick={() => downloadInvoicePdf(invoice)}
+              onClick={() => downloadInvoicePdf(invoice, shopDetails)}
               className="px-4 py-2.5 rounded-full text-xs font-semibold liquid-input inline-flex items-center gap-1.5"
             >
               <Download className="w-4 h-4" />

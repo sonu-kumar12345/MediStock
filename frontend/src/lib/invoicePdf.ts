@@ -1,6 +1,6 @@
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import type { Invoice } from '../types';
+import type { Invoice, ShopProfile } from '../types';
 
 export function formatINR(value: number): string {
   return `₹${Number(value || 0).toLocaleString('en-IN', {
@@ -14,25 +14,30 @@ function pdfMoney(value: number): string {
   return `Rs. ${Number(value || 0).toFixed(2)}`;
 }
 
-export function downloadInvoicePdf(invoice: Invoice) {
+export function downloadInvoicePdf(invoice: Invoice, shop?: Partial<ShopProfile>) {
+  const shopName = shop?.shop_name?.trim() || 'MediStock';
+  const shopContact = [shop?.shop_address?.trim(), shop?.shop_phone?.trim(), shop?.shop_gst?.trim() ? `GST/DL: ${shop.shop_gst.trim()}` : '']
+    .filter(Boolean)
+    .join('  ·  ');
+
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
 
   // Branded Emerald header bar
   doc.setFillColor(6, 78, 59); // #064E3B
-  doc.rect(0, 0, pageWidth, 34, 'F');
+  doc.rect(0, 0, pageWidth, 36, 'F');
 
   doc.setFillColor(16, 185, 129); // #10B981 accent stripe
-  doc.rect(0, 34, pageWidth, 2, 'F');
+  doc.rect(0, 36, pageWidth, 2, 'F');
 
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
-  doc.setFontSize(22);
-  doc.text('MediStock', 14, 16);
+  doc.setFontSize(20);
+  doc.text(shopName, 14, 15, { maxWidth: pageWidth - 88 });
 
   doc.setFont('helvetica', 'normal');
-  doc.setFontSize(9.5);
-  doc.text('Pharmacy Inventory & POS Billing Invoice', 14, 23);
+  doc.setFontSize(8.5);
+  doc.text(shopContact || 'Pharmacy Inventory & POS Billing Invoice', 14, 23, { maxWidth: pageWidth - 88 });
 
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(12);
@@ -170,7 +175,7 @@ export function downloadInvoicePdf(invoice: Invoice) {
   doc.setFontSize(8);
   doc.setTextColor(100, 116, 139);
   doc.text(
-    'Thank you for your purchase. Stock deducted automatically via FEFO (First Expiry, First Out).',
+    `Thank you for shopping at ${shopName}! Stock deducted automatically via FEFO.`,
     pageWidth / 2,
     pageHeight - 12,
     { align: 'center' }

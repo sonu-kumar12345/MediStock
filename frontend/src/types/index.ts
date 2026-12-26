@@ -3,6 +3,13 @@ export type UserRole = 'admin' | 'staff';
 export type ExpiryStatus = 'safe' | 'near_expiry' | 'expired';
 export type BatchStatus = 'active' | 'quarantined' | 'depleted';
 
+export interface ShopProfile {
+  shop_name: string;
+  shop_address: string;
+  shop_phone: string;
+  shop_gst: string;
+}
+
 export interface UserProfile {
   id: string;
   email: string;
@@ -10,6 +17,10 @@ export interface UserProfile {
   role: UserRole;
   avatar_url?: string | null;
   color_mode?: ColorMode;
+  shop_name?: string;
+  shop_address?: string;
+  shop_phone?: string;
+  shop_gst?: string;
   last_login_at?: string | null;
   created_at?: string;
 }

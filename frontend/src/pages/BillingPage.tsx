@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Banknote,
@@ -15,6 +16,7 @@ import {
   Search,
   ShoppingCart,
   Smartphone,
+  Store,
   Trash2,
   Wallet,
   X,
@@ -462,6 +464,22 @@ export function BillingPage() {
           </button>
         </div>
       </div>
+
+      {!user?.shop_name?.trim() && (
+        <LiquidCard className="px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="inline-flex items-center gap-2 font-medium" style={{ color: 'var(--text-secondary)' }}>
+            <Store className="w-4 h-4 shrink-0" style={{ color: 'var(--accent)' }} />
+            Set your personal shop / pharmacy name so it appears on every printed bill, PDF invoice &amp; QR label.
+          </span>
+          <Link
+            to="/settings"
+            className="font-bold underline whitespace-nowrap"
+            style={{ color: 'var(--accent)' }}
+          >
+            Set Shop Name →
+          </Link>
+        </LiquidCard>
+      )}
 
       {tab === 'pos' ? (
         <div className="grid grid-cols-1 xl:grid-cols-[1.28fr_0.72fr] gap-4 items-start">
@@ -1087,7 +1105,14 @@ export function BillingPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => downloadInvoicePdf(inv)}
+                            onClick={() =>
+                              downloadInvoicePdf(inv, {
+                                shop_name: user?.shop_name || 'MediStock',
+                                shop_address: user?.shop_address || '',
+                                shop_phone: user?.shop_phone || '',
+                                shop_gst: user?.shop_gst || '',
+                              })
+                            }
                             className="p-1.5 rounded-xl hover:bg-[var(--accent-soft)]"
                             title="Download PDF"
                           >
